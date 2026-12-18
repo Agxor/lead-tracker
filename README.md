@@ -1,41 +1,133 @@
 # Lead Tracker
 
-A small full-stack CRUD app for tracking clients, sponsors, and community partners by status (New, Contacted, Closed).
+A full-stack web app for tracking clients, sponsors, and community partners through a simple outreach pipeline. Leads can be added, edited, deleted, searched, and filtered by status (**New**, **Contacted**, **Closed**).
 
-**Stack:** React (Vite) · Node + Express · SQLite (built-in `node:sqlite`, needs Node 22.5+)
+**Live demo:** _add your Vercel URL here_
+**API:** _add your Render URL here_
 
-## Run it
+## Features
 
-Open two terminals.
+- **Create, edit, and delete** leads (name, type, status, contact, notes)
+- **Filter by status** with tabs that show live counts, plus a **type filter** and **search** across name, contact, and notes
+- **Change status directly in the table** with an inline dropdown
+- **Select multiple leads and delete them in one action**
+- **Pipeline summary bar** showing how many leads are New, Contacted, and Closed
+- Email and phone contacts become clickable `mailto:` and `tel:` links
+- Slide-over form for adding and editing, with validation on both client and server
 
-```bash
-# Terminal 1: API on http://localhost:4000
-cd server
-npm install
-npm start
+## Tech stack
 
-# Terminal 2: React app on http://localhost:5173
-cd client
-npm install
-npm run dev
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite |
+| Backend | Node.js, Express |
+| Database | MongoDB (Atlas), Mongoose |
+| Hosting | Vercel (frontend), Render (API) |
+
+## Project structure
+
+```
+lead-tracker/
+├── client/                  React app (Vite)
+│   ├── src/
+│   │   ├── App.jsx          UI: header, filters, table, slide-over form
+│   │   ├── api.js           fetch helpers for the API
+│   │   └── styles.css
+│   └── .env.example
+├── server/                  Express API
+│   ├── index.js             Mongoose model + routes
+│   └── .env.example
+└── README.md
 ```
 
-Then open http://localhost:5173.
+## Getting started (local)
+
+**Requirements:** Node.js 18 or newer, and a MongoDB database. The easiest option is a free [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) cluster. A local MongoDB install also works.
+
+### 1. Set up the database
+
+With Atlas: create a free cluster, add a database user, allow your IP address under **Network Access**, then copy the connection string from **Connect, Drivers**. Put your database name (for example `lead-tracker`) before the `?`:
+
+```
+mongodb+srv://USERNAME:PASSWORD@cluster0.xxxxx.mongodb.net/lead-tracker?retryWrites=true&w=majority
+```
+
+### 2. Run the API
+
+```bash
+cd server
+cp .env.example .env     # then edit .env and set MONGODB_URI
+npm install
+npm start                # http://localhost:4000
+```
+
+### 3. Run the React app
+
+In a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev              # http://localhost:5173
+```
+
+Open http://localhost:5173. In development, Vite forwards `/api` requests to the server on port 4000, so no extra configuration is needed.
+
+## Environment variables
+
+**server/.env**
+
+| Variable | Description |
+|---|---|
+| `MONGODB_URI` | MongoDB connection string (defaults to a local MongoDB if unset) |
+| `PORT` | Port for the API (default `4000`) |
+| `CLIENT_ORIGIN` | Production only. Frontend URL allowed by CORS, no trailing slash. Separate several with commas. |
+
+**client/.env.local** (production builds only)
+
+| Variable | Description |
+|---|---|
+| `VITE_API_URL` | URL of the deployed API, no trailing slash |
+
+Never commit `.env` files. They are listed in `.gitignore`.
 
 ## API
 
-| Method | Route | What it does |
+Base path: `/api/leads`
+
+| Method | Route | Description |
 |---|---|---|
-| GET | /api/leads?status=New | List leads, optionally filtered by status and/or type |
-| POST | /api/leads | Create a lead |
-| PUT | /api/leads/:id | Update a lead |
-| DELETE | /api/leads/:id | Delete a lead |
+| GET | `/api/leads` | List leads. Optional filters: `?status=New` and `?type=client` |
+| POST | `/api/leads` | Create a lead |
+| PUT | `/api/leads/:id` | Update a lead |
+| DELETE | `/api/leads/:id` | Delete a lead |
+| GET | `/health` | Health check |
 
-## Structure
+**Lead fields**
 
-```
-server/index.js      Express routes + SQLite table
-client/src/App.jsx   Form, table, status filter
-client/src/api.js    fetch helpers
-client/src/styles.css
-```
+| Field | Values |
+|---|---|
+| `name` | Required text |
+| `type` | `client`, `sponsor`, or `partner` |
+| `status` | `New`, `Contacted`, or `Closed` |
+| `contact` | Email or phone (optional) |
+| `notes` | Free text (optional) |
+
+Invalid requests return a `400` with an `{ "error": "..." }` message. Unknown ids return `404`.
+
+## Deployment
+
+1. **Atlas:** under Network Access, allow `0.0.0.0/0` (Render's free servers do not have a fixed IP).
+2. **API on Render:** new Web Service from this repo. Root directory `server`, build command `npm install`, start command `npm start`. Set `MONGODB_URI`.
+3. **Frontend on Vercel:** import this repo with root directory `client`. Set `VITE_API_URL` to the Render URL.
+4. **Connect them:** set `CLIENT_ORIGIN` on Render to the Vercel URL.
+
+On Render's free plan the API goes to sleep after about 15 minutes without traffic, so the first request after a quiet period can take around a minute. Data is stored in Atlas and is not affected.
+
+## Possible improvements
+
+- User accounts and login
+- Pagination and sortable columns
+- Server-side search for large datasets
+- Export leads to CSV
+- Automated tests for the API routes
