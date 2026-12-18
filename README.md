@@ -13,6 +13,7 @@ A full-stack web app for tracking clients, sponsors, and community partners thro
 - **Select multiple leads and delete them in one action**
 - **Pipeline summary bar** showing how many leads are New, Contacted, and Closed
 - Email and phone contacts become clickable `mailto:` and `tel:` links
+- **Private to each device:** every browser gets its own list of leads (see "How data is separated" below)
 - Slide-over form for adding and editing, with validation on both client and server
 
 ## Tech stack
@@ -72,6 +73,14 @@ npm run dev              # http://localhost:5173
 ```
 
 Open http://localhost:5173. In development, Vite forwards `/api` requests to the server on port 4000, so no extra configuration is needed.
+
+## How data is separated
+
+There are no accounts. On first visit, the app creates a random device id and keeps it in the browser's localStorage. It sends that id with every API request (`X-Device-Id` header), and the server stores it on each lead and only returns, edits, or deletes leads with a matching id.
+
+- Each browser or device sees only its own leads, even though all data lives in one MongoDB database.
+- Clearing browser data, using a private window, or switching browsers starts a fresh, empty list.
+- This separates data but is not authentication. Anyone who obtains a device id could access that list, so do not store sensitive information.
 
 ## Environment variables
 

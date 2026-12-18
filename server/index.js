@@ -10,6 +10,7 @@ const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/lead-t
 // Lead schema: one document per lead in the "leads" collection
 const leadSchema = new mongoose.Schema(
   {
+    deviceId: { type: String, required: true, index: true }, // which device owns this lead
     name: { type: String, required: true, trim: true },
     type: { type: String, enum: TYPES, required: true },
     status: { type: String, enum: STATUSES, default: "New" },
@@ -24,6 +25,7 @@ leadSchema.set("toJSON", {
     ret.id = ret._id.toString();
     delete ret._id;
     delete ret.__v;
+    delete ret.deviceId;
     return ret;
   },
 });
@@ -45,6 +47,16 @@ function validate(body) {
   return { value: { name, type: body.type, status: body.status, contact: (body.contact || "").trim(), notes: (body.notes || "").trim() } };
 }
 
+// Every /api request must carry an X-Device-Id header; it is used to scope all data to that device
+app.use("/api", (req, res, next) => {
+  const id = req.get("X-Device-Id");
+  if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+    return res.status(400).json({ error: "Missing or invalid device id." });
+  }
+  req.deviceId = id;
+  next();
+});
+
 const badId = (req, res) =>
   !mongoose.isValidObjectId(req.params.id) && res.status(404).json({ error: "Lead not found." });
 
@@ -53,7 +65,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 // READ (with optional ?status= and ?type= filters)
 app.get("/api/leads", wrap(async (req, res) => {
-  const filter = {};
+  const filter = { deviceId: req.deviceId };
   if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
   if (TYPES.includes(req.query.type)) filter.type = req.query.type;
   res.json(await Lead.find(filter).sort({ createdAt: -1 }));
@@ -63,7 +75,7 @@ app.get("/api/leads", wrap(async (req, res) => {
 app.post("/api/leads", wrap(async (req, res) => {
   const { error, value } = validate(req.body);
   if (error) return res.status(400).json({ error });
-  res.status(201).json(await Lead.create(value));
+  res.status(201).json(await Lead.create({ ...value, deviceId: req.deviceId }));
 }));
 
 // UPDATE
@@ -71,7 +83,7 @@ app.put("/api/leads/:id", wrap(async (req, res) => {
   if (badId(req, res)) return;
   const { error, value } = validate(req.body);
   if (error) return res.status(400).json({ error });
-  const lead = await Lead.findByIdAndUpdate(req.params.id, value, { new: true, runValidators: true });
+  const lead = await Lead.findOneAndUpdate({ _id: req.params.id, deviceId: req.deviceId }, value, { new: true, runValidators: true });
   if (!lead) return res.status(404).json({ error: "Lead not found." });
   res.json(lead);
 }));
@@ -79,7 +91,7 @@ app.put("/api/leads/:id", wrap(async (req, res) => {
 // DELETE
 app.delete("/api/leads/:id", wrap(async (req, res) => {
   if (badId(req, res)) return;
-  const lead = await Lead.findByIdAndDelete(req.params.id);
+  const lead = await Lead.findOneAndDelete({ _id: req.params.id, deviceId: req.deviceId });
   if (!lead) return res.status(404).json({ error: "Lead not found." });
   res.status(204).end();
 }));
